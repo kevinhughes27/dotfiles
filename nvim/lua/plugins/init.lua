@@ -1,9 +1,10 @@
 -- Plugins
 --
 -- vim.pack never auto-updates. Manual maintenance:
---   :packupdate          update everything
---   :packupdate name     update a plugin, write file to apply
---   :packdel name        remove a plugin
+--   :packupdate ++lockfile   sync to committed lockfile
+--   :packupdate              update everything
+--   :packupdate name         update a plugin, write file to apply
+--   :packdel name            remove a plugin
 --
 
 -- order matters: dependencies and shared palettes before consumers.
