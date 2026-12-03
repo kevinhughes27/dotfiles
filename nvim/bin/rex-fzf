@@ -1,0 +1,107 @@
+#!/bin/bash
+#
+# Run fzf in a Rex floating layer over the current window, the way
+# `fzf --tmux` uses a tmux popup. Takes fzf's arguments and prints fzf's
+# output once it exits, with fzf's exit status.
+#
+# Made for fzf-lua (see lua/plugins/fzf.lua), which gives fzf its input through
+# FZF_DEFAULT_COMMAND and reads the output after fzf exits, so stdin is not
+# passed to the popup.
+#
+# FZF_POPUP_SIZE sets the popup's width and height, as "90%,92%".
+
+set -u
+
+fail() {
+  echo "rex-fzf: $*" >&2
+  exit 2
+}
+
+[ -n "${REX_BLOCK:-}" ] || fail "not in a Rex terminal"
+rex="${REX_BIN_DIR:+$REX_BIN_DIR/}rex"
+fzf=$(command -v fzf) || fail "fzf not found"
+
+size=${FZF_POPUP_SIZE:-90%,92%}
+width=${size%%,*}
+height=${size#*,}
+width=${width%\%}
+height=${height%\%}
+
+umask 077
+dir=$(mktemp -d "${TMPDIR:-/tmp}/rex-fzf.XXXXXX") || fail "cannot create a temp dir"
+block=
+cleanup() {
+  rm -rf "$dir"
+}
+interrupted() {
+  # nvim stopped the picker; take the popup down with it
+  [ -n "$block" ] && "$rex" block close "$block" > /dev/null 2>&1
+  exit "$1"
+}
+trap cleanup EXIT
+trap 'interrupted 129' HUP
+trap 'interrupted 130' INT
+trap 'interrupted 143' TERM
+
+# The popup terminal starts with Rex's environment, not this one. Carry the
+# exported variables across, apart from the ones that describe the terminal
+# itself, which the popup has its own of. The file is removed once read.
+(
+  unset PWD OLDPWD SHLVL _ TERM TERM_PROGRAM TERM_PROGRAM_VERSION ${!REX_@}
+  export -p
+) > "$dir/env"
+
+# fzf's arguments, NUL separated, so nothing needs quoting
+printf '%s\0' "$@" --no-height --no-tmux --bind=ctrl-z:ignore > "$dir/args"
+
+cat > "$dir/run" << 'EOF'
+dir=$(dirname "$0")
+. "$dir/env"
+rm -f "$dir/env"
+args=()
+while IFS= read -r -d '' arg; do
+  args+=("$arg")
+done < "$dir/args"
+"$FZF_BIN" "${args[@]}" > "$dir/out"
+echo $? > "$dir/status"
+EOF
+echo "export FZF_BIN=$(printf '%q' "$fzf")" >> "$dir/env"
+
+# Open the popup in the window of the terminal this was run from, centred.
+# The layer closes as soon as fzf exits, however quickly.
+read -r -d '' lua << 'EOF'
+local from = rex.session.describe_block({ block_id = rex.block_id })
+local w, h = rex.args.width / 100, rex.args.height / 100
+local layer, err = rex.session.new_layer({
+  window_id = from and from.block and from.block.window_id,
+  bounds = { (1 - w) / 2, (1 - h) / 2, w, h },
+  focus = true,
+  layout = rex.layout.block({
+    flavor = "com.superlogical.terminal.shell",
+    options = {
+      command = { "/bin/bash", rex.args.run },
+      shell = "none",
+      cwd = rex.args.cwd,
+      exit = { on_completion = true, quick_exit_threshold_ms = 0 },
+    },
+  }),
+})
+if not layer then
+  error(err, 0)
+end
+print(layer.block_ids[1])
+EOF
+
+block=$("$rex" do -e "$lua" width="$width" height="$height" run="$dir/run" cwd="$PWD") ||
+  fail "could not open the popup"
+block=${block//[[:space:]]/}
+[ -n "$block" ] || fail "Rex did not report the popup's block"
+
+# rex wait returns fzf's status too, but a popup that is already gone when the
+# wait starts reports "not found", so the status file is the source of truth.
+"$rex" wait "$block" > /dev/null 2>&1
+block=
+
+[ -f "$dir/status" ] || exit 130 # the popup was closed without fzf finishing
+cat "$dir/out"
+exit "$(cat "$dir/status")"
