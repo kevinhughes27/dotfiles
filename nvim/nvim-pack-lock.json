@@ -4,6 +4,10 @@
       "rev": "0abc8f390b278c3b4aabc4c004ac8a088b65cf24",
       "src": "https://github.com/L3MON4D3/LuaSnip"
     },
+    "backend-tmux": {
+      "rev": "9e9e6aa9b3eb7a8d3896a993611622ac97abff52",
+      "src": "https://github.com/smart-splits-nvim/backend-tmux"
+    },
     "blink-emoji.nvim": {
       "rev": "dff709139ad5389fb55ebab026e75278a12b325a",
       "src": "https://github.com/moyiz/blink-emoji.nvim"
@@ -55,8 +59,8 @@
       "src": "https://github.com/MeanderingProgrammer/render-markdown.nvim"
     },
     "smart-splits.nvim": {
-      "rev": "d3617de050f58e6f1f924b1401fba7677517c196",
-      "src": "https://github.com/mrjones2014/smart-splits.nvim"
+      "rev": "65dc5bf60b3154c36689778db7678e8c8f954098",
+      "src": "https://github.com/smart-splits-nvim/smart-splits.nvim"
     },
     "smartyank.nvim": {
       "rev": "c4e53e0d9316ca790a6f5d78aad73206a763873b",

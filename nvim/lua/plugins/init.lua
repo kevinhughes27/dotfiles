@@ -41,8 +41,9 @@ vim.pack.add({
   { src = 'https://github.com/luukvbaal/statuscol.nvim' },
   { src = 'https://github.com/MeanderingProgrammer/render-markdown.nvim' },
 
-  -- splits
-  { src = 'https://github.com/mrjones2014/smart-splits.nvim' },
+  -- splits, with a backend for each multiplexer (see plugins/splits.lua)
+  { src = 'https://github.com/smart-splits-nvim/smart-splits.nvim' },
+  { src = 'https://github.com/smart-splits-nvim/backend-tmux' },
 
   -- testing
   { src = 'https://github.com/vim-test/vim-test' },
