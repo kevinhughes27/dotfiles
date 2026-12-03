@@ -68,6 +68,7 @@ function setup() {
   link ~/dotfiles/terminals/ghostty/ ~/.config/ghostty
   link ~/dotfiles/terminals/alacritty ~/.config/alacritty
   link ~/dotfiles/terminals/kitty ~/.config/kitty
+  link ~/dotfiles/terminals/rex ~/.config/rex
   link ~/dotfiles/nvim ~/.config/nvim
 
   link ~/dotfiles/tools/pdbrc ~/.pdbrc
