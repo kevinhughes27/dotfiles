@@ -3,6 +3,7 @@
 
 -- prefix ctrl+a, as in tmux. Pressed twice it reaches the program.
 rex.bind("ctrl+a>ctrl+a", "pane.send_key", { key = "ctrl+a" })
+rex.bind("ctrl+a>c", "client.tab.new")
 rex.bind("ctrl+a>z", "pane.zoom")
 rex.bind("ctrl+a>-", "pane.split", { direction = "down" })
 rex.bind("ctrl+a>shift+-", "pane.split", { direction = "down" })
