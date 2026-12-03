@@ -51,8 +51,9 @@ trap 'interrupted 143' TERM
   export -p
 ) > "$dir/env"
 
-# fzf's arguments, NUL separated, so nothing needs quoting
-printf '%s\0' "$@" --no-height --no-tmux --bind=ctrl-z:ignore > "$dir/args"
+# fzf's arguments, NUL separated, so nothing needs quoting. The Rex layer draws
+# its own frame, so fzf's border is turned off.
+printf '%s\0' "$@" --border=none --no-height --no-tmux --bind=ctrl-z:ignore > "$dir/args"
 
 cat > "$dir/run" << 'EOF'
 dir=$(dirname "$0")
@@ -101,6 +102,9 @@ block=${block//[[:space:]]/}
 # wait starts reports "not found", so the status file is the source of truth.
 "$rex" wait "$block" > /dev/null 2>&1
 block=
+
+# Rex focuses some other pane once the layer closes; go back to the caller
+"$rex" block focus "$REX_BLOCK" > /dev/null 2>&1
 
 [ -f "$dir/status" ] || exit 130 # the popup was closed without fzf finishing
 cat "$dir/out"
