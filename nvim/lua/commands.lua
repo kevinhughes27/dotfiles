@@ -77,10 +77,16 @@ create('Np', function()
     -- update view
     vim.api.nvim_exec2('Gitsigns refresh', {})
 
-    -- commit and push
-    local git_commit = 'git commit -m "Updated Notes"'
-    local git_push = 'git push origin master'
-    local cmd = git_commit .. ' && ' .. git_push
+    -- commit, then push. If the remote is ahead, rebase without input and
+    -- push again. Conflicts abort the rebase so the working tree stays clean.
+    local cmd = table.concat({
+      'set -e',
+      'git commit -m "Updated Notes"',
+      'if ! git push origin master; then',
+      '  git pull --rebase origin master || { git rebase --abort 2>/dev/null; exit 1; }',
+      '  git push origin master',
+      'fi',
+    }, '\n')
 
     -- async system call
     vim.system({ 'sh', '-c', cmd }, { cwd = cwd }, function(out)
