@@ -2,8 +2,8 @@
 
 # Runs Node tooling in a rootless Podman container with only the current
 # project directory mounted. The container's home is a per-project named
-# volume, so the package cache persists between runs but packages cannot read the
-# host home directory.
+# volume, so the package cache persists between runs but packages cannot
+# read the host home directory.
 #
 # Usage:
 #   nodewrap <pm args>      run the project package manager (e.g. nodewrap install)
@@ -20,6 +20,53 @@
 #   NODEWRAP_E2E_IMAGE      Playwright image (default: match installed version)
 #   NODEWRAP_HOME_VOLUME    volume mounted as the container home
 #   NODEWRAP_PM             package manager for shorthand commands (npm or yarn)
+
+# Package manager for shorthand commands, detected from package.json or the
+# project lockfile. NODEWRAP_PM overrides detection.
+function _nodewrap_pm() {
+  if [[ -n "${NODEWRAP_PM:-}" ]]; then
+    printf '%s\n' "$NODEWRAP_PM"
+    return
+  fi
+
+  if [[ -f package.json ]] && grep -q '"packageManager"[[:space:]]*:[[:space:]]*"yarn@' package.json; then
+    printf 'yarn\n'
+  elif [[ -f package.json ]] && grep -q '"packageManager"[[:space:]]*:[[:space:]]*"npm@' package.json; then
+    printf 'npm\n'
+  elif [[ -f yarn.lock ]]; then
+    printf 'yarn\n'
+  elif [[ -f package-lock.json || -f npm-shrinkwrap.json ]]; then
+    printf 'npm\n'
+  else
+    printf 'npm\n'
+  fi
+}
+
+# Playwright image matching the installed Playwright package, or the override.
+function _nodewrap_playwright_image() {
+  if [[ -n "${NODEWRAP_E2E_IMAGE:-}" ]]; then
+    printf '%s\n' "$NODEWRAP_E2E_IMAGE"
+    return 0
+  fi
+
+  local pw_pkg=node_modules/@playwright/test/package.json
+  if [[ ! -f "$pw_pkg" ]]; then
+    pw_pkg=node_modules/playwright/package.json
+  fi
+  if [[ ! -f "$pw_pkg" ]]; then
+    echo "nodewrap: install dependencies before running e2e" >&2
+    return 1
+  fi
+
+  local pw_version
+  pw_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$pw_pkg" | head -n 1)"
+  if [[ -z "$pw_version" ]]; then
+    echo "nodewrap: could not determine Playwright version from $pw_pkg" >&2
+    return 1
+  fi
+
+  printf 'mcr.microsoft.com/playwright:v%s-noble\n' "$pw_version"
+}
 
 function nodewrap() {
   if [[ $# -eq 0 || "$1" == "help" || "$1" == "-h" || "$1" == "--help" ]]; then
@@ -62,22 +109,8 @@ USAGE
   local cmd="$1"
   shift
 
-  # Shorthand commands (nodewrap install, nodewrap run dev, ...) follow the
-  # project's package manager. Explicit commands always win.
-  local pm="${NODEWRAP_PM:-}"
-  if [[ -z "$pm" ]]; then
-    if [[ -f package.json ]] && grep -q '"packageManager"[[:space:]]*:[[:space:]]*"yarn@' package.json; then
-      pm=yarn
-    elif [[ -f package.json ]] && grep -q '"packageManager"[[:space:]]*:[[:space:]]*"npm@' package.json; then
-      pm=npm
-    elif [[ -f yarn.lock ]]; then
-      pm=yarn
-    elif [[ -f package-lock.json || -f npm-shrinkwrap.json ]]; then
-      pm=npm
-    else
-      pm=npm
-    fi
-  fi
+  local pm
+  pm="$(_nodewrap_pm)" || return 1
 
   local image="${NODEWRAP_IMAGE:-docker.io/library/node:24}"
   local extra=()
@@ -91,29 +124,7 @@ USAGE
       args=("$cmd" "$@")
       ;;
     e2e)
-      # The Playwright image includes Node, browsers and all the system
-      # libraries Chromium needs. Match it to the project's installed version
-      # so the browser build and test package stay in sync.
-      image="${NODEWRAP_E2E_IMAGE:-}"
-      if [[ -z "$image" ]]; then
-        local pw_pkg=node_modules/@playwright/test/package.json
-        if [[ ! -f "$pw_pkg" ]]; then
-          pw_pkg=node_modules/playwright/package.json
-        fi
-        if [[ ! -f "$pw_pkg" ]]; then
-          echo "nodewrap: install dependencies before running e2e" >&2
-          return 1
-        fi
-
-        local pw_version
-        pw_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$pw_pkg" | head -n 1)"
-        if [[ -z "$pw_version" ]]; then
-          echo "nodewrap: could not determine Playwright version from $pw_pkg" >&2
-          return 1
-        fi
-        image="mcr.microsoft.com/playwright:v${pw_version}-noble"
-      fi
-
+      image="$(_nodewrap_playwright_image)" || return 1
       extra+=(--ipc=host)
 
       # Forward the host X display so --headed opens a window on the host.
@@ -125,7 +136,7 @@ USAGE
         fi
       fi
 
-      # Playwright images ship npm/npx but not yarn, and the project's e2e
+      # Playwright images ship npm/npx but not yarn, and the package.json e2e
       # script is the same regardless of which package manager installed it.
       args=(npm run e2e)
       if [[ $# -gt 0 ]]; then
