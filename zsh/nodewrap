@@ -2,7 +2,7 @@
 
 # Runs Node tooling in a rootless Podman container with only the current
 # project directory mounted. The container's home is a per-project named
-# volume, so the npm cache persists between runs but packages cannot read the
+# volume, so the package cache persists between runs but packages cannot read the
 # host home directory.
 #
 # Usage:
@@ -11,11 +11,13 @@
 #   nodewrap yarn <args>    run yarn explicitly
 #   nodewrap npx <args>     run npx
 #   nodewrap node <args>    run node
+#   nodewrap e2e [args]     run the package.json e2e script with Playwright's image
 #   nodewrap shell          open bash in the container
 #   nodewrap help           show usage
 #
 # Environment:
 #   NODEWRAP_IMAGE          container image (default: docker.io/library/node:24)
+#   NODEWRAP_E2E_IMAGE      Playwright image (default: match installed version)
 #   NODEWRAP_HOME_VOLUME    volume mounted as the container home
 #   NODEWRAP_PM             package manager for shorthand commands (npm or yarn)
 
@@ -39,11 +41,13 @@ package-lock.json).
   nodewrap npx <args>     run npx
   nodewrap node <args>    run node
   nodewrap sh <args>      run sh
+  nodewrap e2e [args]     run the package.json e2e script with Playwright's image
   nodewrap shell          open a bash shell in the container
   nodewrap help           show this help
 
 Environment:
   NODEWRAP_IMAGE          image to use (default: docker.io/library/node:24)
+  NODEWRAP_E2E_IMAGE      Playwright image (default: match installed version)
   NODEWRAP_HOME_VOLUME    volume mounted as the container home
   NODEWRAP_PM             package manager for shorthand commands (npm or yarn)
 USAGE
@@ -75,14 +79,63 @@ USAGE
     fi
   fi
 
-  local args=()
-  case "$cmd" in
-    shell)                        args=(bash "$@") ;;
-    npm|yarn|npx|node|bash|sh)    args=("$cmd" "$@") ;;
-    *)                            args=("$pm" "$cmd" "$@") ;;
-  esac
-
   local image="${NODEWRAP_IMAGE:-docker.io/library/node:24}"
+  local extra=()
+  local args=()
+
+  case "$cmd" in
+    shell)
+      args=(bash "$@")
+      ;;
+    npm|yarn|npx|node|bash|sh)
+      args=("$cmd" "$@")
+      ;;
+    e2e)
+      # The Playwright image includes Node, browsers and all the system
+      # libraries Chromium needs. Match it to the project's installed version
+      # so the browser build and test package stay in sync.
+      image="${NODEWRAP_E2E_IMAGE:-}"
+      if [[ -z "$image" ]]; then
+        local pw_pkg=node_modules/@playwright/test/package.json
+        if [[ ! -f "$pw_pkg" ]]; then
+          pw_pkg=node_modules/playwright/package.json
+        fi
+        if [[ ! -f "$pw_pkg" ]]; then
+          echo "nodewrap: install dependencies before running e2e" >&2
+          return 1
+        fi
+
+        local pw_version
+        pw_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$pw_pkg" | head -n 1)"
+        if [[ -z "$pw_version" ]]; then
+          echo "nodewrap: could not determine Playwright version from $pw_pkg" >&2
+          return 1
+        fi
+        image="mcr.microsoft.com/playwright:v${pw_version}-noble"
+      fi
+
+      extra+=(--ipc=host)
+
+      # Forward the host X display so --headed opens a window on the host.
+      if [[ -n "${DISPLAY:-}" ]]; then
+        local xauth="${XAUTHORITY:-$HOME/.Xauthority}"
+        extra+=(-e "DISPLAY=$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix:ro --security-opt label=disable)
+        if [[ -f "$xauth" ]]; then
+          extra+=(-e "XAUTHORITY=/home/dev/.Xauthority" -v "$xauth:/home/dev/.Xauthority:ro")
+        fi
+      fi
+
+      # Playwright images ship npm/npx but not yarn, and the project's e2e
+      # script is the same regardless of which package manager installed it.
+      args=(npm run e2e)
+      if [[ $# -gt 0 ]]; then
+        args+=(-- "$@")
+      fi
+      ;;
+    *)
+      args=("$pm" "$cmd" "$@")
+      ;;
+  esac
 
   # Key the home volume off the project path so projects keep separate caches
   # and any npm state written by one package cannot leak into another.
@@ -106,6 +159,7 @@ USAGE
   podman run --rm "${tty[@]}" \
     --userns=keep-id \
     --network=host \
+    "${extra[@]}" \
     -v "$PWD:/app" -w /app \
     -v "$home_volume:/home/dev:U" -e HOME=/home/dev \
     "${env[@]}" \

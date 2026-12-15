@@ -61,13 +61,18 @@ nodewrap run dev
 nodewrap yarn add -D vitest
 nodewrap node script.js
 nodewrap npx prettier --write .
+nodewrap e2e --headed
 nodewrap shell
 ```
 
-Set `NODEWRAP_IMAGE` to use a different image (default
-`docker.io/library/node:24`), `NODEWRAP_HOME_VOLUME` to override the cache
-volume, or `NODEWRAP_PM` to force `npm` or `yarn` for shorthand commands.
-Requires `podman`.
+`nodewrap e2e [args]` runs the project's `package.json` `e2e` script using the
+Playwright image matching the installed Playwright version, with Chromium's
+system libraries included. It forwards the host X display for headed runs.
+
+Set `NODEWRAP_IMAGE` to use a different Node image (default
+`docker.io/library/node:24`), `NODEWRAP_E2E_IMAGE` to override the Playwright
+image, `NODEWRAP_HOME_VOLUME` to override the cache volume, or `NODEWRAP_PM` to
+force `npm` or `yarn` for shorthand commands. Requires `podman`.
 
 
 ## terminfo
