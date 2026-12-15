@@ -1,13 +1,16 @@
 -- smart-splits: move/resize seamlessly across nvim splits and multiplexer panes.
 -- At an nvim edge the move or resize is handed to the multiplexer backend.
 --
--- tmux must also forward the keys to nvim when it is in the foreground, or
--- nvim never sees them: tmux.conf branches on @pane-is-vim, which backend-tmux
--- keeps up to date.
+-- The multiplexer must also forward the keys to nvim when it is in the
+-- foreground, or nvim never sees them:
+--   tmux: tmux.conf branches on @pane-is-vim, which backend-tmux keeps up to date
+--   rex:  terminals/rex/init.lua checks the pane's foreground process
 require('smart-splits').setup({
   resize = { amount = 5 },
   mux = {
-    backend = { 'smart-splits-backend-tmux' },
+    -- the first backend that detects wins. tmux goes first because it is the
+    -- inner multiplexer when run inside rex.
+    backend = { 'smart-splits-backend-tmux', 'smart-splits-backend-rex' },
     -- nvim often runs outside any multiplexer, which is not worth a warning
     warn_if_unusable = false,
   },

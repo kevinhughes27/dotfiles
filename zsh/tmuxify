@@ -1,6 +1,9 @@
 #!/bin/zsh
 
 tmuxify() {
+  # rex is the multiplexer in its own terminals
+  [ -n "$REX_BLOCK" ] && return
+
   # tmux is available
   if hash tmux &> /dev/null; then
 

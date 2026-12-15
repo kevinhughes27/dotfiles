@@ -44,6 +44,7 @@ vim.pack.add({
   -- splits, with a backend for each multiplexer (see plugins/splits.lua)
   { src = 'https://github.com/smart-splits-nvim/smart-splits.nvim' },
   { src = 'https://github.com/smart-splits-nvim/backend-tmux' },
+  { src = 'https://github.com/rawnly/smart-splits-backend-rex' },
 
   -- testing
   { src = 'https://github.com/vim-test/vim-test' },
