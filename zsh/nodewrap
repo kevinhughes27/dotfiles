@@ -3,23 +3,7 @@
 # Runs Node tooling in a rootless Podman container with only the current
 # project directory mounted. The container's home is a per-project named
 # volume, so the package cache persists between runs but packages cannot
-# read the host home directory.
-#
-# Usage:
-#   nodewrap <pm args>      run the project package manager (e.g. nodewrap install)
-#   nodewrap npm <args>     run npm explicitly
-#   nodewrap yarn <args>    run yarn explicitly
-#   nodewrap npx <args>     run npx
-#   nodewrap node <args>    run node
-#   nodewrap e2e [args]     run the package.json e2e script with Playwright's image
-#   nodewrap shell          open bash in the container
-#   nodewrap help           show usage
-#
-# Environment:
-#   NODEWRAP_IMAGE          container image (default: docker.io/library/node:24)
-#   NODEWRAP_E2E_IMAGE      Playwright image (default: match installed version)
-#   NODEWRAP_HOME_VOLUME    volume mounted as the container home
-#   NODEWRAP_PM             package manager for shorthand commands (npm or yarn)
+# read the host home directory. Run `nodewrap help` for usage and overrides.
 
 # Package manager for shorthand commands, detected from package.json or the
 # project lockfile. NODEWRAP_PM overrides detection.
@@ -68,9 +52,8 @@ function _nodewrap_playwright_image() {
   printf 'mcr.microsoft.com/playwright:v%s-noble\n' "$pw_version"
 }
 
-function nodewrap() {
-  if [[ $# -eq 0 || "$1" == "help" || "$1" == "-h" || "$1" == "--help" ]]; then
-    cat <<'USAGE'
+function _nodewrap_usage() {
+  cat <<'USAGE'
 Usage: nodewrap <command> [args...]
 
 Runs Node tooling in a rootless Podman container with only the current
@@ -98,6 +81,11 @@ Environment:
   NODEWRAP_HOME_VOLUME    volume mounted as the container home
   NODEWRAP_PM             package manager for shorthand commands (npm or yarn)
 USAGE
+}
+
+function nodewrap() {
+  if [[ $# -eq 0 || "$1" == "help" || "$1" == "-h" || "$1" == "--help" ]]; then
+    _nodewrap_usage
     return 0
   fi
 
