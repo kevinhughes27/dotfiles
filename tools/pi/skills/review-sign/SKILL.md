@@ -27,8 +27,7 @@ Check `git status` and call out any uncommitted changes separately; signing only
 
 Give the user:
 
-- the commit range and how to read it: `git log <base>..HEAD` and `git show <sha>`
-- the full combined diff of the range at once: `git diff <base>..HEAD`
+- the commit range and commands to inspect it: `git log <base>..HEAD`, `git show <sha>`, and `git diff <base>..HEAD`; give the commands, do not paste the diff into chat
 - a short summary of the commits grouped by theme, including notable decisions, risks, and anything still unverified
 - the host command to sign the range and take authorship (author dates reset to now):
 
