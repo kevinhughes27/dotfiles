@@ -83,6 +83,7 @@ function setup() {
   link ~/dotfiles/tools/pi/settings.json ~/.pi/agent/settings.json
   link ~/dotfiles/tools/pi/AGENTS.md ~/.pi/agent/AGENTS.md
   link ~/dotfiles/tools/pi/themes ~/.pi/agent/themes
+  link ~/dotfiles/tools/pi/skills ~/.pi/agent/skills
 
   echo ""
   echo "All done."

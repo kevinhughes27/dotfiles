@@ -19,7 +19,8 @@ Installed: `node`/`npm` (pi installed globally with `--ignore-scripts`), `python
 
 - No gpg here, so commits are unsigned. Commit as `pi.agent` without touching the repo's git config: `git -c user.name='pi.agent' -c user.email='pi.agent@localhost' commit -m ...`
 - Message: short subject, then a body with the context (the why, and what was rejected). Batch commits are fine and encouraged when a direction naturally splits into several.
-- When the work is ready for review, stop and summarize: name the commit range and how to read it (`git log <base>..HEAD`, `git show <sha>`), and give the host command to sign the range and take authorship (author dates reset to now): `git rebase -i <last-signed-commit> --exec 'git commit --amend -S --no-edit --reset-author'`.
+- Keep working and committing across tasks; do not stop for review or signing unless the user asks. The user decides when to review and sign, sometimes after a long stretch of work.
+- When the user asks to review or sign, follow the `review-sign` skill.
 
 ## Commenting
 
