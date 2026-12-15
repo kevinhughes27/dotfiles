@@ -46,22 +46,28 @@ From a configured system `./setup.sh -r <remote>` can be used to copy my standal
 
 ## nodewrap
 
-`nodewrap` runs `npm`, `npx` and `node` in a rootless Podman container with only
-the current project directory mounted, so packages and install scripts cannot
-read the host home directory. A per-project named volume holds the container's
-home directory, keeping the npm cache between runs.
+`nodewrap` runs `npm`, `yarn`, `npx` and `node` in a rootless Podman container
+with only the current project directory mounted, so packages and install
+scripts cannot read the host home directory. A per-project named volume holds
+the container's home directory, keeping the package cache between runs.
+
+Shorthand commands use the project package manager, detected from
+`packageManager` in `package.json` or the lockfile (`yarn.lock` vs
+`package-lock.json`). Explicit commands always work too.
 
 ```sh
 nodewrap install
 nodewrap run dev
+nodewrap yarn add -D vitest
 nodewrap node script.js
 nodewrap npx prettier --write .
 nodewrap shell
 ```
 
 Set `NODEWRAP_IMAGE` to use a different image (default
-`docker.io/library/node:24`) or `NODEWRAP_HOME_VOLUME` to override the cache
-volume. Requires `podman`.
+`docker.io/library/node:24`), `NODEWRAP_HOME_VOLUME` to override the cache
+volume, or `NODEWRAP_PM` to force `npm` or `yarn` for shorthand commands.
+Requires `podman`.
 
 
 ## terminfo
