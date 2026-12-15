@@ -83,7 +83,14 @@ function setup() {
   link ~/dotfiles/tools/pi/settings.json ~/.pi/agent/settings.json
   link ~/dotfiles/tools/pi/AGENTS.md ~/.pi/agent/AGENTS.md
   link ~/dotfiles/tools/pi/themes ~/.pi/agent/themes
-  link ~/dotfiles/tools/pi/skills ~/.pi/agent/skills
+
+  # Skills live in the standard user agent-skills directory so both host pi
+  # and the container can discover them; the pi wrapper bind-mounts this path.
+  if [[ -L ~/.pi/agent/skills ]] && [[ "$(readlink ~/.pi/agent/skills)" == *"dotfiles"* ]]; then
+    rm ~/.pi/agent/skills
+  fi
+  mkdir -p ~/.agents
+  link ~/dotfiles/tools/pi/skills ~/.agents/skills
 
   echo ""
   echo "All done."

@@ -61,6 +61,7 @@ function pi() {
     --env TMUX \
     --volume "$PWD:/workspace" \
     --volume "$HOME/dotfiles/tools/pi:$HOME/dotfiles/tools/pi" \
+    --volume "$HOME/dotfiles/tools/pi/skills:/root/.agents/skills:ro" \
     --volume "$HOME/.pi/agent:/root/.pi/agent" \
     "$image" \
     $cmd
