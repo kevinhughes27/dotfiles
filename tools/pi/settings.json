@@ -1,7 +1,7 @@
 {
-  "lastChangelogVersion": "1.0.2",
+  "lastChangelogVersion": "1.10.0",
   "theme": "one-dark",
   "defaultProvider": "openrouter",
-  "defaultModel": "moonshotai/kimi-k3",
+  "defaultModel": "deepseek/deepseek-v4.1-flash-1214",
   "defaultThinkingLevel": "high"
 }
