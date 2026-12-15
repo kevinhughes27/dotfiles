@@ -44,6 +44,26 @@ cd ~/dotfiles
 From a configured system `./setup.sh -r <remote>` can be used to copy my standalone `bashrc`, `vimrc` and `gitconfig` to a remote host. `fzf` will also be copied.
 
 
+## nodewrap
+
+`nodewrap` runs `npm`, `npx` and `node` in a rootless Podman container with only
+the current project directory mounted, so packages and install scripts cannot
+read the host home directory. A per-project named volume holds the container's
+home directory, keeping the npm cache between runs.
+
+```sh
+nodewrap install
+nodewrap run dev
+nodewrap node script.js
+nodewrap npx prettier --write .
+nodewrap shell
+```
+
+Set `NODEWRAP_IMAGE` to use a different image (default
+`docker.io/library/node:24`) or `NODEWRAP_HOME_VOLUME` to override the cache
+volume. Requires `podman`.
+
+
 ## terminfo
 
 `tmux.conf` sets `default-terminal` to `tmux-256color`, so that is the terminfo entry `neovim` reads inside `tmux`. Some systems (notably macOS) ship a terminfo database old enough that its `tmux-256color` entry lacks the extended `smxx` capability. `neovim` never synthesizes `smxx`, it only emits the strikethrough attribute (SGR 9) when terminfo advertises it, so the whole thing fails silently: colours and keys keep working and only strikethrough (markdown `~~text~~`, checked checkboxes) disappears.

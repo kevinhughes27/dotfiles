@@ -1,0 +1,86 @@
+#!/bin/zsh
+
+# Runs Node tooling in a rootless Podman container with only the current
+# project directory mounted. The container's home is a per-project named
+# volume, so the npm cache persists between runs but packages cannot read the
+# host home directory.
+#
+# Usage:
+#   nodewrap <npm args>     run npm (e.g. nodewrap install, nodewrap run dev)
+#   nodewrap npm <args>     run npm explicitly
+#   nodewrap npx <args>     run npx
+#   nodewrap node <args>    run node
+#   nodewrap shell          open bash in the container
+#   nodewrap help           show usage
+#
+# Environment:
+#   NODEWRAP_IMAGE          container image (default: docker.io/library/node:24)
+#   NODEWRAP_HOME_VOLUME    volume mounted as the container home
+
+function nodewrap() {
+  if [[ $# -eq 0 || "$1" == "help" || "$1" == "-h" || "$1" == "--help" ]]; then
+    cat <<'USAGE'
+Usage: nodewrap <command> [args...]
+
+Runs Node tooling in a rootless Podman container with only the current
+project directory mounted. The container home is a per-project named volume,
+so the npm cache persists between runs but packages never see your host home.
+
+  nodewrap <npm args>     run npm (e.g. nodewrap install, nodewrap run dev)
+  nodewrap npm <args>     run npm explicitly
+  nodewrap npx <args>     run npx
+  nodewrap node <args>    run node
+  nodewrap shell          open a bash shell in the container
+  nodewrap help           show this help
+
+Environment:
+  NODEWRAP_IMAGE          image to use (default: docker.io/library/node:24)
+  NODEWRAP_HOME_VOLUME    volume mounted as the container home
+USAGE
+    return 0
+  fi
+
+  if ! command -v podman >/dev/null 2>&1; then
+    echo "nodewrap: podman is required" >&2
+    return 1
+  fi
+
+  local cmd="$1"
+  shift
+
+  local args=()
+  case "$cmd" in
+    shell)                 args=(bash "$@") ;;
+    npm|npx|node|bash|sh)  args=("$cmd" "$@") ;;
+    *)                     args=(npm "$cmd" "$@") ;;
+  esac
+
+  local image="${NODEWRAP_IMAGE:-docker.io/library/node:24}"
+
+  # Key the home volume off the project path so projects keep separate caches
+  # and any npm state written by one package cannot leak into another.
+  local project_id="$(printf '%s' "$PWD" | cksum | cut -d' ' -f1)"
+  local home_volume="${NODEWRAP_HOME_VOLUME:-nodewrap-$project_id}"
+
+  local tty=(-i)
+  if [ -t 0 ] && [ -t 1 ]; then
+    tty=(-it)
+  fi
+
+  local env=()
+  local name value
+  for name in CI NODE_ENV TERM COLORTERM; do
+    value="${(P)name}"
+    if [[ -n "$value" ]]; then
+      env+=(-e "$name=$value")
+    fi
+  done
+
+  podman run --rm "${tty[@]}" \
+    --userns=keep-id \
+    --network=host \
+    -v "$PWD:/app" -w /app \
+    -v "$home_volume:/home/dev:U" -e HOME=/home/dev \
+    "${env[@]}" \
+    "$image" "${args[@]}"
+}
