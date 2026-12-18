@@ -52,6 +52,81 @@ function _nodewrap_playwright_image() {
   printf 'mcr.microsoft.com/playwright:v%s-noble\n' "$pw_version"
 }
 
+# Run the container with the common mounts and environment. Arguments before
+# `--` are extra podman run options; arguments after are the image and
+# container command.
+function _nodewrap_run() {
+  local -a extra=()
+  while [[ $# -gt 0 && "$1" != "--" ]]; do
+    extra+=("$1")
+    shift
+  done
+  shift
+
+  local image="$1"
+  shift
+  local args=("$@")
+
+  # Key the home volume off the project path so projects keep separate caches
+  # and any npm state written by one package cannot leak into another.
+  local project_id="$(printf '%s' "$PWD" | cksum | cut -d' ' -f1)"
+  local home_volume="${NODEWRAP_HOME_VOLUME:-nodewrap-$project_id}"
+
+  local tty=(-i)
+  if [ -t 0 ] && [ -t 1 ]; then
+    tty=(-it)
+  fi
+
+  local env=()
+  local name value
+  for name in CI NODE_ENV TERM COLORTERM; do
+    value="${(P)name}"
+    if [[ -n "$value" ]]; then
+      env+=(-e "$name=$value")
+    fi
+  done
+
+  # --init gives the container a signal-forwarding init, so Ctrl-C reaches
+  # npm instead of being ignored because npm is PID 1.
+  podman run --rm "${tty[@]}" \
+    --init \
+    --userns=keep-id \
+    --network=host \
+    "${extra[@]}" \
+    -v "$PWD:/app" -w /app \
+    -v "$home_volume:/home/dev:U" -e HOME=/home/dev \
+    "${env[@]}" \
+    "$image" "${args[@]}"
+}
+
+# Run the package.json e2e script in the Playwright image matching the
+# installed package, since the default Node image lacks Chromium and its system
+# libraries. Arguments are passed to the e2e script.
+function _nodewrap_e2e() {
+  local image
+  image="$(_nodewrap_playwright_image)" || return 1
+
+  local extra=(--ipc=host)
+
+  # Forward the host X display so --headed opens a window on the host.
+  if [[ -n "${DISPLAY:-}" ]]; then
+    local xauth="${XAUTHORITY:-$HOME/.Xauthority}"
+    extra+=(-e "DISPLAY=$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix:ro --security-opt label=disable)
+    if [[ -f "$xauth" ]]; then
+      extra+=(-e "XAUTHORITY=/home/dev/.Xauthority" -v "$xauth:/home/dev/.Xauthority:ro")
+    fi
+  fi
+
+  # Playwright images ship npm/npx but not yarn, and the package.json e2e
+  # script is the same regardless of which package manager installed it.
+  local args=(npm run e2e)
+  if [[ $# -gt 0 ]]; then
+    args+=(-- "$@")
+  fi
+
+  _nodewrap_run "${extra[@]}" -- "$image" "${args[@]}"
+}
+
 function _nodewrap_usage() {
   cat <<'USAGE'
 Usage: nodewrap <command> [args...]
@@ -97,11 +172,15 @@ function nodewrap() {
   local cmd="$1"
   shift
 
+  if [[ "$cmd" == "e2e" ]]; then
+    _nodewrap_e2e "$@"
+    return
+  fi
+
   local pm
   pm="$(_nodewrap_pm)" || return 1
 
   local image="${NODEWRAP_IMAGE:-docker.io/library/node:24}"
-  local extra=()
   local args=()
 
   case "$cmd" in
@@ -111,56 +190,10 @@ function nodewrap() {
     npm|yarn|npx|node|bash|sh)
       args=("$cmd" "$@")
       ;;
-    e2e)
-      image="$(_nodewrap_playwright_image)" || return 1
-      extra+=(--ipc=host)
-
-      # Forward the host X display so --headed opens a window on the host.
-      if [[ -n "${DISPLAY:-}" ]]; then
-        local xauth="${XAUTHORITY:-$HOME/.Xauthority}"
-        extra+=(-e "DISPLAY=$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix:ro --security-opt label=disable)
-        if [[ -f "$xauth" ]]; then
-          extra+=(-e "XAUTHORITY=/home/dev/.Xauthority" -v "$xauth:/home/dev/.Xauthority:ro")
-        fi
-      fi
-
-      # Playwright images ship npm/npx but not yarn, and the package.json e2e
-      # script is the same regardless of which package manager installed it.
-      args=(npm run e2e)
-      if [[ $# -gt 0 ]]; then
-        args+=(-- "$@")
-      fi
-      ;;
     *)
       args=("$pm" "$cmd" "$@")
       ;;
   esac
 
-  # Key the home volume off the project path so projects keep separate caches
-  # and any npm state written by one package cannot leak into another.
-  local project_id="$(printf '%s' "$PWD" | cksum | cut -d' ' -f1)"
-  local home_volume="${NODEWRAP_HOME_VOLUME:-nodewrap-$project_id}"
-
-  local tty=(-i)
-  if [ -t 0 ] && [ -t 1 ]; then
-    tty=(-it)
-  fi
-
-  local env=()
-  local name value
-  for name in CI NODE_ENV TERM COLORTERM; do
-    value="${(P)name}"
-    if [[ -n "$value" ]]; then
-      env+=(-e "$name=$value")
-    fi
-  done
-
-  podman run --rm "${tty[@]}" \
-    --userns=keep-id \
-    --network=host \
-    "${extra[@]}" \
-    -v "$PWD:/app" -w /app \
-    -v "$home_volume:/home/dev:U" -e HOME=/home/dev \
-    "${env[@]}" \
-    "$image" "${args[@]}"
+  _nodewrap_run -- "$image" "${args[@]}"
 }
