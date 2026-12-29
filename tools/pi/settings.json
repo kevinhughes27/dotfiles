@@ -1,7 +1,9 @@
 {
-  "lastChangelogVersion": "1.10.0",
+  "lastChangelogVersion": "1.12.0",
   "theme": "one-dark",
   "defaultProvider": "openrouter",
   "defaultModel": "deepseek/deepseek-v4.1-flash-1214",
-  "defaultThinkingLevel": "high"
+  "defaultThinkingLevel": "high",
+  "showHardwareCursor": true,
+  "deviceId": "40bcfaad-b762-47c3-8b8c-850482558993"
 }
