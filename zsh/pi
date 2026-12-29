@@ -30,6 +30,24 @@ function pi() {
     podman images -q "$PI_CONTAINER" | xargs -r podman rmi -f &> /dev/null
   fi
 
+  local -a cmd
+  if (( $# > 0 )); then cmd=("$@"); else cmd=(pi); fi
+
+  local container="pi-$(basename "$PWD")"
+  if podman container exists "$container"; then
+    local reply
+    read -r "reply?Container $container already exists. Attach and start a new agent inside? [y/N] "
+    if [[ "$reply" == [yY]* ]]; then
+      podman exec -it \
+        --workdir /workspace \
+        --env COLORTERM \
+        --env TMUX \
+        "$container" \
+        "${cmd[@]}"
+    fi
+    return
+  fi
+
   # tag the image with a hash of the Containerfile so edits trigger a rebuild.
   local hash=$(echo "$PI_CONTAINERFILE" | sha256sum | cut -c1-12)
   local image="$PI_CONTAINER:$hash"
@@ -43,9 +61,6 @@ function pi() {
       | xargs -r podman rmi &> /dev/null
   fi
 
-  cmd="pi"
-  if [ $# -gt 0 ]; then cmd="$@"; fi
-
   # if a session ends up with a bunch of useful state outside of pi and the workdir
   # you can commit the container to an image to preserve it. not sure how common
   # which is why there is no tooling around it yet. the agent could also be explicitly
@@ -56,7 +71,7 @@ function pi() {
   # the container): pi uses it to pick lighter mouse tracking and to skip inline
   # image protocols that tmux cannot pass through.
   podman run --rm -it \
-    --name "pi-$(basename $PWD)" \
+    --name "$container" \
     --env COLORTERM \
     --env TMUX \
     --volume "$PWD:/workspace" \
@@ -64,5 +79,5 @@ function pi() {
     --volume "$HOME/dotfiles/tools/pi/skills:/root/.agents/skills:ro" \
     --volume "$HOME/.pi/agent:/root/.pi/agent" \
     "$image" \
-    $cmd
+    "${cmd[@]}"
 }
