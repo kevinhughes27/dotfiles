@@ -76,7 +76,6 @@ function setup() {
   link ~/dotfiles/tools/ulauncher ~/.config/ulauncher
   link ~/dotfiles/tools/pylsp/pycodestyle ~/.config/pycodestyle
   link ~/dotfiles/tools/go/revive.toml ~/revive.toml
-  link ~/dotfiles/tools/aider/aider.conf.yml ~/.aider.conf.yml
   link ~/dotfiles/tools/opencode ~/.config/opencode
 
   mkdir -p ~/.pi/agent
