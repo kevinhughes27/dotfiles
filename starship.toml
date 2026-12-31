@@ -29,9 +29,10 @@ format = "in [󱁤 $output](yellow) "
 truncate_to_repo = false
 style = "bold blue"
 
-# ignores untracked files for performance
+# Tracked, unstaged changes only; skip untracked files and submodules
 [custom.dirty]
-when = "(git rev-parse --is-inside-work-tree >/dev/null 2>&1) && (! git diff --no-ext-diff --quiet --exit-code)"
+require_repo = true
+when = "! git diff --no-ext-diff --no-textconv --quiet --exit-code --ignore-submodules=all"
 format = "[*](red)"
 
 # after the line_break

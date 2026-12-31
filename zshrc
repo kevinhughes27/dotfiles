@@ -1,4 +1,5 @@
 # prompt
+export STARSHIP_LOG=error
 eval "$(starship init zsh)"
 
 # completions
